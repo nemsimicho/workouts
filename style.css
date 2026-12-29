@@ -7,12 +7,12 @@ h1{font-size:30px;line-height:1.1;letter-spacing:-.02em;margin:0 0 4px}h2{font-s
 p{margin:4px 0}.mut{color:var(--mut)}.sm{font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
 .row{display:flex;align-items:center;gap:10px}.row>.grow{flex:1;min-width:0}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:10px;padding:8px 14px;background:var(--field);font-weight:600;cursor:pointer;touch-action:manipulation}
 button.pri{background:var(--acc);color:var(--on)}button.wide{width:100%;min-height:50px;margin-top:12px}button.txt{background:none;color:var(--acc);padding:8px 4px}button.bad{color:var(--warn)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-input,select{width:100%;min-height:44px;border:1px solid transparent;border-radius:10px;background:var(--field);padding:8px 10px;min-width:0}
-label{font-size:14px;color:var(--mut);display:block}label input,label select{color:var(--ink);font-size:16px;margin-top:4px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid transparent;border-radius:10px;background:var(--field);padding:8px 10px;min-width:0}
+label{font-size:14px;color:var(--mut);display:block}label input,label select,label textarea{color:var(--ink);font-size:16px;margin-top:4px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:16px 0;text-align:center;font-size:12px}
 .week div{padding:8px 0;border-radius:10px;color:var(--mut)}.week b{display:block;color:var(--ink);font-size:13px}.week .now{background:var(--soft)}.week .done b{color:var(--acc)}
@@ -33,3 +33,4 @@ nav button{flex:1;max-width:140px;background:none;color:var(--mut);font-size:14p
 #toast{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}#toast.on{opacity:1}
 svg text{fill:var(--mut);font-size:12px}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px 0;border-top:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.last{border-left:3px solid var(--acc);padding-left:12px;margin-top:10px}.note{white-space:pre-wrap;overflow-wrap:anywhere}textarea{display:block;resize:vertical;field-sizing:content}

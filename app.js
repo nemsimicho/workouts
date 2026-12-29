@@ -17,9 +17,10 @@ function clean(d) { // validates saved or imported data
   const ex = e => ({ name: String(e.name || 'Exercise').slice(0, 60), sets: clamp(e.sets, 1, 10, 3), lo: clamp(e.lo, 1, 100, 8), hi: clamp(e.hi, 1, 100, 12), rest: clamp(e.rest, 0, 600, 90),
     bw: !!e.bw, assist: !!e.assist, back: !!e.back, side: !!e.side });
   const set = s => ({ w: s.w === '' || s.w == null ? '' : num(s.w) ?? '', r: s.r === '' || s.r == null ? '' : num(s.r) ?? '', done: !!s.done });
-  const work = l => ({ id: String(l.id), type: 'lift', date: l.date, dayId: String(l.dayId), name: String(l.name), focus: String(l.focus || ''), week: clamp(l.week, 1, 12, 1),
-    warm: Array.isArray(l.warm) ? l.warm.map(Boolean) : [], ex: (l.ex || []).map(e => ({ ...ex(e), helped: !!e.helped, skipped: !!e.skipped, s: (e.s || []).map(set) })) });
-  const entry = l => l.type === 'cardio' ? { id: String(l.id), type: 'cardio', date: l.date, kind: l.kind === 'Run' ? 'Run' : 'Bike', min: num(l.min) || 0, dist: num(l.dist) } : work(l);
+  const note = v => typeof v === 'string' ? v.slice(0, 1000) : '';
+  const work = l => ({ id: String(l.id), type: 'lift', date: l.date, dayId: String(l.dayId), name: String(l.name), focus: String(l.focus || ''), week: clamp(l.week, 1, 12, 1), note: note(l.note),
+    warm: Array.isArray(l.warm) ? l.warm.map(Boolean) : [], ex: (l.ex || []).map(e => ({ ...ex(e), helped: !!e.helped, skipped: !!e.skipped, note: note(e.note), s: (e.s || []).map(set) })) });
+  const entry = l => l.type === 'cardio' ? { id: String(l.id), type: 'cardio', date: l.date, kind: l.kind === 'Run' ? 'Run' : 'Bike', min: num(l.min) || 0, dist: num(l.dist), note: note(l.note) } : work(l);
   return { v: 1, unit: d.unit === 'kg' ? 'kg' : 'lb', start: isDate(d.start) ? d.start : null, flare: !!d.flare,
     program: d.program.map((p, i) => ({ id: String(p.id || 'd' + (i + 1)), name: String(p.name), focus: String(p.focus || ''), dow: clamp(p.dow, 0, 6, 1), ex: (p.ex || []).map(ex) })),
     log: d.log.filter(l => l && isDate(l.date)).map(entry), active: d.active && isDate(d.active.date) ? work(d.active) : null };
@@ -44,7 +45,7 @@ function effort(w) {
 }
 const lifts = () => S.log.filter(l => l.type === 'lift').sort((a, b) => a.date.localeCompare(b.date) || Number(a.id) - Number(b.id));
 const doneSets = e => e.s.filter(s => s.done);
-function last(name) { const a = lifts(); for (let i = a.length - 1; i >= 0; i--) for (const e of a[i].ex) if (e.name === name && doneSets(e).length) return { e, date: a[i].date }; return null; }
+function last(name) { const a = lifts(); for (let i = a.length - 1; i >= 0; i--) for (const e of a[i].ex) if (e.name === name && doneSets(e).length) return { e, date: a[i].date, name: a[i].name }; return null; }
 function nextDay() { const a = lifts(), l = a[a.length - 1]; const i = l ? S.program.findIndex(p => p.id === l.dayId) : -1; return S.program[(i + 1) % S.program.length]; }
 const wt = (e, w) => w === '' || w == null ? (e.bw ? 'bodyweight' : 'no weight') : e.bw ? (w < 0 ? `${-w} ${S.unit} help` : w > 0 ? `+${w} ${S.unit}` : 'bodyweight') : `${w} ${S.unit}`;
 const show = (e, s) => `${wt(e, s.w)} × ${s.r}`;
@@ -59,9 +60,9 @@ function advice(e, w) {
 function begin(id) {
   const p = S.program.find(d => d.id === id), w = week();
   if (!S.start) S.start = monday(iso());
-  S.active = { id: String(Date.now()), type: 'lift', date: iso(), dayId: p.id, name: p.name, focus: p.focus, week: w, warm: WARMUP.map(() => false),
+  S.active = { id: String(Date.now()), type: 'lift', date: iso(), dayId: p.id, name: p.name, focus: p.focus, week: w, note: '', warm: WARMUP.map(() => false),
     ex: p.ex.map(e => { const l = last(e.name), ls = l ? doneSets(l.e) : [];
-      return { ...clone(e), helped: !!l?.e.helped, skipped: S.flare && !!e.back, s: Array.from({ length: setsFor(e.sets, w) }, (_, i) => ({ w: (ls[i] || ls[ls.length - 1])?.w ?? '', r: '', done: false })) }; }) };
+      return { ...clone(e), helped: !!l?.e.helped, skipped: S.flare && !!e.back, note: '', s: Array.from({ length: setsFor(e.sets, w) }, (_, i) => ({ w: (ls[i] || ls[ls.length - 1])?.w ?? '', r: '', done: false })) }; }) };
   save(); view = 'workout'; draw(true); awake();
 }
 
@@ -83,8 +84,8 @@ function today() {
     <div class="row" style="margin-top:8px">${S.program.filter(p => p !== n).map(p => btn('begin', `${esc(p.name)} instead`, 'txt grow', `data-id="${esc(p.id)}"`)).join('')}</div></div>`}
   <div class="card"><h3>Log cardio</h3><p class="mut sm">${c ? `Today: ${c[0]}, ${c[1]}` : 'Twice a week: one bike, one run.'}</p>
     <form id="cardio" class="grid2" style="margin-top:10px"><label>Type<select name="kind"><option>Bike</option><option ${dow === 6 ? 'selected' : ''}>Run</option></select></label>
-    <label>Minutes<input name="min" inputmode="decimal" autocomplete="off"></label><label>Distance (${S.unit === 'kg' ? 'km' : 'miles'}), optional<input name="dist" inputmode="decimal" autocomplete="off"></label>
-    <button class="pri" style="align-self:end">Save</button></form></div>
+    <label>Minutes<input name="min" inputmode="decimal" autocomplete="off"></label><label>Distance (${S.unit === 'kg' ? 'km' : 'miles'}), optional<input name="dist" inputmode="decimal" autocomplete="off"></label><label>Note, optional<input name="note" maxlength="1000" autocomplete="off"></label>
+    <button class="pri" style="grid-column:1/-1">Save</button></form></div>
   <div class="card"><label class="check"><input type="checkbox" data-c="flare" ${S.flare ? 'checked' : ''}>My back is flaring up</label>
     <p class="mut sm">Skips Romanian deadlifts and back extensions in new workouts. Turn it off when it settles, and restart those lighter.</p>
     ${S.flare ? '<div class="tip warn">Get emergency care for new leg weakness, numbness around the groin, or loss of bladder or bowel control.</div>' : ''}</div>`;
@@ -94,26 +95,28 @@ function workout() {
   return `<div class="row"><h1 class="grow">${esc(a.name)}</h1>${btn('home', 'Close', 'txt')}</div><p class="mut">${esc(a.focus)}. Week ${a.week}.</p><div class="tip">${effort(a.week)}</div>
   <details class="card" style="padding:4px 16px" ${a.warm.every(Boolean) || a.ex.some(e => doneSets(e).length) ? '' : 'open'}><summary>Warm-up, about 8 min</summary>${WARMUP.map((x, i) => `<label class="check"><input type="checkbox" data-c="warm" data-i="${i}" ${a.warm[i] ? 'checked' : ''}><span>${x[0]} <span class="mut sm">${x[1]}</span></span></label>`).join('')}</details>
   ${a.ex.map((e, i) => exCard(e, i, a.week)).join('')}
+  <section class="card"><label>Workout note<textarea rows="3" maxlength="1000" data-n="all" placeholder="Energy, sleep, how your back felt">${esc(a.note)}</textarea></label></section>
   ${btn('finish', 'Finish workout', 'pri wide')}${btn('discard', 'Discard workout', 'txt bad wide')}`;
 }
 function exCard(e, i, w) {
   const l = last(e.name);
   if (e.skipped) return `<section class="card"><div class="row"><div class="grow"><h3>${esc(e.name)}</h3><p class="mut sm">Skipped today</p></div>${btn('skip', 'Do it', '', `data-i="${i}"`)}</div></section>`;
   return `<section class="card" id="ex${i}"><div class="row"><div class="grow"><h3>${esc(e.name)}</h3><p class="mut sm">${e.s.length} × ${e.lo}-${e.hi}${e.side ? ' per side' : ''}</p></div>${btn('skip', 'Skip', 'txt', `data-i="${i}"`)}</div>
-  <p class="sm">${l ? `<span class="mut">Last time:</span> <span class="num">${doneSets(l.e).map(s => show(l.e, s)).join(', ')}</span>` : ''}</p><div class="tip">${advice(e, w)}</div>
+  ${l ? `<div class="last"><p class="mut sm">Last time: ${nice(l.date)}, ${esc(l.name)}</p><p class="num"><b>${doneSets(l.e).map(s => show(l.e, s)).join('<br>')}</b></p>${l.e.note ? `<p class="sm note">${esc(l.e.note)}</p>` : ''}</div>` : ''}<div class="tip">${advice(e, w)}</div>
   ${e.assist ? `<label class="check"><input type="checkbox" data-c="helped" data-i="${i}" ${e.helped ? 'checked' : ''}>Using assistance (band or machine)</label>` : ''}
   <div class="set"><span></span><span class="hd">${e.helped ? 'Help' : e.bw ? 'Added' : 'Weight'} (${S.unit})</span><span class="hd">Reps</span><span class="hd">Done</span></div>
   ${e.s.map((s, j) => `<div class="set"><span class="mut num">${j + 1}</span><input inputmode="decimal" autocomplete="off" aria-label="${esc(e.name)} set ${j + 1} weight" data-f="w" data-i="${i}" data-j="${j}" value="${s.w === '' ? '' : Math.abs(s.w)}" placeholder="${e.bw ? 0 : '–'}">
   <input inputmode="numeric" autocomplete="off" aria-label="${esc(e.name)} set ${j + 1} reps" data-f="r" data-i="${i}" data-j="${j}" value="${s.r}" placeholder="${e.lo}-${e.hi}">
   <button type="button" class="chk" data-a="done" data-i="${i}" data-j="${j}" aria-pressed="${s.done}" aria-label="${esc(e.name)} set ${j + 1} done">✓</button></div>`).join('')}
-  <div class="row">${btn('addset', 'Add set', 'txt', `data-i="${i}"`)}${e.s.length > 1 ? btn('rmset', 'Remove set', 'txt', `data-i="${i}"`) : ''}</div></section>`;
+  <div class="row">${btn('addset', 'Add set', 'txt', `data-i="${i}"`)}${e.s.length > 1 ? btn('rmset', 'Remove set', 'txt', `data-i="${i}"`) : ''}</div>
+  <label>Note<textarea rows="1" maxlength="1000" data-n="${i}" placeholder="Seat height, how it felt">${esc(e.note)}</textarea></label></section>`;
 }
 function history() {
   const a = [...S.log].sort((x, y) => y.date.localeCompare(x.date) || Number(y.id) - Number(x.id));
   return `<h1>History</h1>${a.length ? `<div class="card list">${a.map(l => l.type === 'cardio'
-    ? `<div class="item"><span class="grow"><b>${l.kind}</b><br><span class="mut sm">${nice(l.date)}, ${l.min} min${l.dist ? `, ${l.dist} ${S.unit === 'kg' ? 'km' : 'mi'}` : ''}</span></span>${btn('del', 'Delete', 'txt bad', `data-id="${esc(l.id)}"`)}</div>`
+    ? `<div class="item"><span class="grow"><b>${l.kind}</b><br><span class="mut sm">${nice(l.date)}, ${l.min} min${l.dist ? `, ${l.dist} ${S.unit === 'kg' ? 'km' : 'mi'}` : ''}</span>${l.note ? `<br><span class="sm note">${esc(l.note)}</span>` : ''}</span>${btn('del', 'Delete', 'txt bad', `data-id="${esc(l.id)}"`)}</div>`
     : `<details><summary><span>${esc(l.name)}: ${esc(l.focus)}<br><span class="mut sm">${nice(l.date)}, ${l.ex.reduce((n, e) => n + doneSets(e).length, 0)} sets</span></span></summary>
-      ${l.ex.filter(e => doneSets(e).length).map(e => `<p class="sm"><b>${esc(e.name)}</b><br><span class="num mut">${doneSets(e).map(s => show(e, s)).join(', ')}</span></p>`).join('')}${btn('del', 'Delete workout', 'txt bad', `data-id="${esc(l.id)}"`)}</details>`).join('')}</div>`
+      ${l.ex.filter(e => doneSets(e).length || e.note).map(e => `<p class="sm"><b>${esc(e.name)}</b><br><span class="num mut">${doneSets(e).map(s => show(e, s)).join(', ')}</span>${e.note ? `<br><span class="note">${esc(e.note)}</span>` : ''}</p>`).join('')}<label>Workout note<textarea rows="2" maxlength="1000" data-h="${esc(l.id)}" placeholder="Add how you felt the next day">${esc(l.note)}</textarea></label>${btn('del', 'Delete workout', 'txt bad', `data-id="${esc(l.id)}"`)}</details>`).join('')}</div>`
     : '<div class="card"><p>Nothing logged yet. Finished workouts and cardio show up here.</p></div>'}`;
 }
 function points(name) {
@@ -222,7 +225,10 @@ const act = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) act[b.dataset.a](b.dataset, b); });
 document.addEventListener('input', e => {
-  const d = e.target.dataset; if (!d.f) return; const x = S.active.ex[d.i], s = x.s[d.j]; let v = num(e.target.value);
+  const d = e.target.dataset;
+  if (d.n) { (d.n === 'all' ? S.active : S.active.ex[d.n]).note = e.target.value; return save(); }
+  if (d.h) { const l = S.log.find(x => x.id === d.h); if (l) l.note = e.target.value; return save(); }
+  if (!d.f) return; const x = S.active.ex[d.i], s = x.s[d.j]; let v = num(e.target.value);
   if (v !== null) { v = Math.abs(v); if (d.f === 'r') v = Math.round(v); else if (x.helped) v = -v; }
   s[d.f] = v ?? '';
   if (d.f === 'r' && !(s.r > 0) && s.done) { s.done = false; $(`.chk[data-i="${d.i}"][data-j="${d.j}"]`).setAttribute('aria-pressed', false); }
@@ -254,7 +260,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = new FormData(e.target), m = num(f.get('min')); if (!(m > 0)) return toast('Enter the minutes');
-  const dist = num(f.get('dist')); S.log.push({ id: String(Date.now()), type: 'cardio', date: iso(), kind: f.get('kind'), min: m, dist: dist > 0 ? dist : null }); if (!S.start) S.start = monday(iso()); save(); draw(); toast('Cardio saved');
+  const dist = num(f.get('dist')); S.log.push({ id: String(Date.now()), type: 'cardio', date: iso(), kind: f.get('kind'), min: m, dist: dist > 0 ? dist : null, note: String(f.get('note') || '').trim() }); if (!S.start) S.start = monday(iso()); save(); draw(); toast('Cardio saved');
 });
 draw();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
